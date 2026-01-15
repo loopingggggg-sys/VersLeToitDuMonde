@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏔️ Expédition Everest 2.0</title>
+    
+    <!-- FAVICON -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏔️</text></svg>">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        @keyframes bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { Mountain, TrendingUp, Award, Settings, Users, Plus, Edit2, Check, Trophy, Trash2 } = lucide;
+
+        const ClimbingApp = () => {
+          const EVEREST_HEIGHT = 8848;
+          const STORAGE_KEY = 'everest-climbing-data';
+          
+          const [view, setView] = useState('home');
+          const [selectedStudent, setSelectedStudent] = useState(null);
+          const [saveStatus, setSaveStatus] = useState('');
+          
+          const defaultDifficulties = { 'TP': 8, '4a': 18, '4b': 22, '4c': 27, '5a': 33, '5b': 37, '5c': 44 };
+          const defaultSkills = [
+            { name: '1.1 Je sais mettre mon baudrier. Serré au dessus de la taille', meters: 10, perSession: false },
+            { name: '1.2 Je sais faire le nœud de 8 et le double 8 (2 mains de corde au dessus du nœud avec un nœud d\'arrêt)', meters: 10, perSession: false },
+            { name: '2.1 À la montée : j\'assure en 5 temps / je bloque la corde de vie à ma cuisse / je ne lâche jamais le brin libre', meters: 7, perSession: false },
+            { name: '2.2 À la descente : j\'ai les deux mains sur la corde / mes deux mains sont sous le huit / je déplace mes mains et je ne laisse pas glisser la corde', meters: 7, perSession: false },
+            { name: '🏆 PERMIS D\'ESCALADE (2.1 + 2.2)', meters: 30, perSession: false },
+            { name: 'Gestion du matériel : j\'installe et je range le matériel (tapis, corde, baudrier, descendeur)', meters: 5, perSession: true }
+          ];
+          
+          const defaultStudents = [
+            { id: 1, name: 'ABOUTAYEB Nouhayla', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 2, name: 'ABED Bayane', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 3, name: 'HAMMOUMI AIT BAHA Mohamed', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 4, name: 'KHAY Ghoufrane', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 5, name: 'EL AOUNI Mohamed', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 6, name: 'Alhadil', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 7, name: 'OUROUJANE Chaima', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 8, name: 'MAMMOUNI Adam', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 9, name: 'MERZOUGUI Maissaa', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 10, name: 'ETTABTI Muhammad-Shahid', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 11, name: 'BELGHITI Imane', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 13, name: 'LAMRANI Riad', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 14, name: 'KHARDIB Israa Intissar', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 15, name: 'JEBRAOUI Amira', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 16, name: 'EL HASNAOUI Chams Eddine', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 17, name: 'ABBASSA Aymane', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] },
+            { id: 20, name: 'HADDOUCH Saad', meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] }
+          ];
+          
+          const [difficulties, setDifficulties] = useState(defaultDifficulties);
+          const [skills, setSkills] = useState(defaultSkills);
+          const [students, setStudents] = useState(defaultStudents);
+          const [currentSession, setCurrentSession] = useState(1);
+          const [editingDifficulty, setEditingDifficulty] = useState(null);
+          const [editingSkill, setEditingSkill] = useState(null);
+          const [editingStudent, setEditingStudent] = useState(null);
+          const [newSkill, setNewSkill] = useState({ name: '', meters: 0 });
+          const [newStudentName, setNewStudentName] = useState('');
+          const [saveMessage, setSaveMessage] = useState('');
+
+          const loadData = () => {
+            try {
+              const data = localStorage.getItem(STORAGE_KEY);
+              if (data) {
+                const parsed = JSON.parse(data);
+                setStudents(parsed.students || defaultStudents);
+                setDifficulties(parsed.difficulties || defaultDifficulties);
+                setSkills(parsed.skills || defaultSkills);
+                setCurrentSession(parsed.currentSession || 1);
+                setSaveStatus('Données chargées');
+              }
+            } catch (error) {
+              console.log('Première utilisation');
+            }
+          };
+
+          const saveData = () => {
+            try {
+              const data = {
+                students,
+                difficulties,
+                skills,
+                currentSession
+              };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+              setSaveStatus('💾 Sauvegarde auto');
+              setTimeout(() => setSaveStatus(''), 2000);
+            } catch (error) {
+              console.error('Erreur sauvegarde:', error);
+            }
+          };
+
+          useEffect(() => {
+            loadData();
+          }, []);
+
+          useEffect(() => {
+            saveData();
+          }, [students, difficulties, skills, currentSession]);
+
+          const totalClassMeters = students.reduce((sum, s) => sum + s.meters, 0);
+          const classProgress = (totalClassMeters / EVEREST_HEIGHT) * 100;
+          const individualGoal = students.length > 0 ? Math.ceil(EVEREST_HEIGHT / students.length) : EVEREST_HEIGHT;
+
+          const addClimb = (studentId, difficulty) => {
+            setStudents(students.map(s => s.id === studentId ? { ...s, meters: s.meters + difficulties[difficulty], climbs: [...s.climbs, { difficulty, meters: difficulties[difficulty], date: new Date().toISOString(), session: currentSession }] } : s));
+          };
+
+          const addSkill = (studentId, skillIndex) => {
+            setStudents(students.map(s => {
+              if (s.id === studentId) {
+                const skill = skills[skillIndex];
+                const hasSkill = s.acquiredSkills.some(sk => sk.index === skillIndex && (!skill.perSession || sk.session === currentSession));
+                const meters = skill.meters;
+                
+                if (hasSkill) {
+                  return { 
+                    ...s, 
+                    meters: s.meters - meters, 
+                    acquiredSkills: s.acquiredSkills.filter(sk => !(sk.index === skillIndex && (!skill.perSession || sk.session === currentSession)))
+                  };
+                } else {
+                  return { 
+                    ...s, 
+                    meters: s.meters + meters, 
+                    acquiredSkills: [...s.acquiredSkills, { index: skillIndex, session: currentSession, meters: meters }] 
+                  };
+                }
+              }
+              return s;
+            }));
+          };
+
+          const addStudent = () => {
+            if (newStudentName.trim()) {
+              setStudents([...students, { id: Date.now(), name: newStudentName.trim(), meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] }]);
+              setNewStudentName('');
+              setSaveMessage('Eleve ajoute');
+              setTimeout(() => setSaveMessage(''), 3000);
+            }
+          };
+
+          const updateStudentName = (id, newName) => {
+            if (newName.trim()) {
+              setStudents(students.map(s => s.id === id ? {...s, name: newName.trim()} : s));
+              setEditingStudent(null);
+              setSaveMessage('Nom modifie');
+              setTimeout(() => setSaveMessage(''), 3000);
+            }
+          };
+
+          const resetAllData = () => {
+            const resetStudents = defaultStudents.map(s => ({ id: s.id, name: s.name, meters: 0, climbs: [], acquiredSkills: [], sessionStats: [] }));
+            setStudents(resetStudents);
+            setDifficulties(defaultDifficulties);
+            setSkills(defaultSkills);
+            setCurrentSession(1);
+            setSaveMessage('Donnees reinitialisees');
+            setTimeout(() => setSaveMessage(''), 3000);
+            setView('home');
+          };
+
+          const getMilestone = (meters) => {
+            if (meters >= 8848) return { name: 'SOMMET EVEREST', emoji: '🏆', level: 7 };
+            if (meters >= 7000) return { name: 'Zone de la mort', emoji: '💀', level: 6 };
+            if (meters >= 5500) return { name: 'Camp III', emoji: '⛺', level: 5 };
+            if (meters >= 4000) return { name: 'Camp II', emoji: '🏕️', level: 4 };
+            if (meters >= 2500) return { name: 'Camp I', emoji: '⛺', level: 3 };
+            if (meters >= 1000) return { name: 'Camp de base', emoji: '🏕️', level: 2 };
+            return { name: 'Debut ascension', emoji: '🚩', level: 1 };
+          };
+
+          const getSessionStats = (student) => {
+            const sessionClimbs = student.climbs.filter(c => c.session === currentSession);
+            const climbMeters = sessionClimbs.reduce((sum, c) => sum + c.meters, 0);
+            
+            const sessionSkills = student.acquiredSkills.filter(skill => skill.session === currentSession);
+            const skillMeters = sessionSkills.reduce((sum, skill) => sum + skill.meters, 0);
+            
+            return { 
+              climbs: sessionClimbs.length, 
+              meters: climbMeters + skillMeters
+            };
+          };
+
+          if (view === 'home') {
+            return (
+              <div className="min-h-screen bg-gradient-to-b from-blue-900 via-blue-700 to-blue-500 p-4">
+                <div className="max-w-full mx-auto">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="bg-white bg-opacity-10 backdrop-blur-md rounded-lg px-4 py-2">
+                      <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+                        <Mountain size={24} />
+                        Expedition Everest - Seance {currentSession}
+                      </h1>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {saveStatus && (
+                        <div className="bg-green-500 text-white px-3 py-1 rounded-lg text-sm font-bold">
+                          {saveStatus}
+                        </div>
+                      )}
+                      <button onClick={() => setView('settings')} className="p-2 bg-white bg-opacity-10 backdrop-blur-md rounded-lg hover:bg-opacity-20">
+                        <Settings className="text-white" size={20} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lg:flex lg:gap-4 mb-4">
+                    <div className="hidden lg:flex lg:flex-col lg:gap-2 lg:w-52">
+                      <div className="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">🏔️ TOTAL</p>
+                        <p className="text-xl font-black text-white">{totalClassMeters}</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-green-400 to-emerald-600 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">🎯 PROGRES</p>
+                        <p className="text-xl font-black text-white">{classProgress.toFixed(1)}%</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-blue-400 to-cyan-600 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">📅 SEANCE</p>
+                        <p className="text-xl font-black text-white">{students.reduce((sum, s) => sum + getSessionStats(s).meters, 0)}</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-purple-400 to-pink-600 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">{getMilestone(totalClassMeters).emoji}</p>
+                        <p className="text-sm font-black text-white">{getMilestone(totalClassMeters).name}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 mb-4 lg:hidden">
+                      <div className="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">🏔️ TOTAL</p>
+                        <p className="text-xl font-black text-white">{totalClassMeters}</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-green-400 to-emerald-600 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">🎯 PROGRES</p>
+                        <p className="text-xl font-black text-white">{classProgress.toFixed(1)}%</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-blue-400 to-cyan-600 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">📅 SEANCE</p>
+                        <p className="text-xl font-black text-white">{students.reduce((sum, s) => sum + getSessionStats(s).meters, 0)}</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-purple-400 to-pink-600 rounded-lg p-2 shadow-lg">
+                        <p className="text-white text-xs font-semibold">{getMilestone(totalClassMeters).emoji}</p>
+                        <p className="text-sm font-black text-white">{getMilestone(totalClassMeters).name}</p>
+                      </div>
+                    </div>
+
+                    <div className="lg:flex-1 bg-white bg-opacity-10 backdrop-blur-md rounded-lg p-4 shadow-lg">
+                      <h2 className="text-lg font-bold text-white mb-2 text-center">Ascension Collective</h2>
+                      <div className="relative w-full h-64 lg:h-80 bg-gradient-to-b from-blue-900 via-gray-700 to-gray-600 rounded-lg overflow-hidden border-4 border-gray-400">
+                        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet">
+                          <polygon points="200,50 350,400 50,400" fill="#4B5563" opacity="0.9" />
+                          <polygon points="200,50 340,400 60,400" fill="#6B7280" opacity="0.8" />
+                          <polygon points="200,50 150,120 250,120" fill="white" opacity="0.9" />
+                        </svg>
+                        <div className="absolute inset-0 z-10">
+                          <div className="absolute right-4 top-4 bg-yellow-400 text-gray-900 px-3 py-1 rounded-lg font-bold text-sm shadow-lg">🏆 8848m</div>
+                          <div className="absolute right-4 top-1/4 bg-red-500 text-white px-2 py-1 rounded text-xs font-bold">💀 7000m</div>
+                          <div className="absolute right-4 top-2/4 bg-orange-500 text-white px-2 py-1 rounded text-xs font-bold">⛺ 4000m</div>
+                          <div className="absolute right-4 bottom-8 bg-gray-700 text-white px-2 py-1 rounded text-xs font-bold">🚩 0m</div>
+                        </div>
+                        <div className="absolute left-1/2 transform -translate-x-1/2 transition-all duration-1000 z-20" style={{ bottom: `${Math.min(classProgress, 100)}%` }}>
+                          <div className="relative">
+                            <div className="text-5xl" style={{ animation: 'bounce 3s infinite' }}>🚌</div>
+                            <div className="absolute -top-10 left-1/2 transform -translate-x-1/2 bg-yellow-400 text-gray-900 px-3 py-2 rounded-full font-black text-sm whitespace-nowrap shadow-lg">
+                              {totalClassMeters}m
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-purple-400 to-pink-600 rounded-lg p-4 shadow-lg mb-4">
+                    <div className="flex gap-1 mb-2">
+                      {[0,1,2,3,4,5,6].map((i) => (
+                        <div key={i} className={`h-3 flex-1 rounded ${i < getMilestone(totalClassMeters).level ? 'bg-white' : 'bg-white bg-opacity-30'}`} />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 gap-1 text-white text-xs text-center">
+                      <div>0m</div>
+                      <div>1000m</div>
+                      <div>2500m</div>
+                      <div>4000m</div>
+                      <div>5500m</div>
+                      <div>7000m</div>
+                      <div>8848m</div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white bg-opacity-10 backdrop-blur-md rounded-lg p-4 shadow-lg mb-4">
+                    <h3 className="text-white font-bold text-lg mb-3 flex items-center gap-2">
+                      <Trophy className="text-yellow-400" size={20} />
+                      Top 5
+                    </h3>
+                    <div className="space-y-2">
+                      {[...students].sort((a, b) => b.meters - a.meters).slice(0, 5).map((student, index) => {
+                        const studentMilestone = getMilestone(student.meters);
+                        const hasPermis = student.acquiredSkills.some(skill => skill.index === 4);
+                        return (
+                          <div key={student.id} onClick={() => { setSelectedStudent(student.id); setView('student'); }}
+                            className="bg-white rounded-lg p-3 cursor-pointer hover:shadow-lg transition">
+                            <div className="flex items-center gap-2">
+                              <div className="text-2xl font-black text-gray-700 w-6">{index + 1}</div>
+                              <div className="text-2xl">{studentMilestone.emoji}</div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1">
+                                  <p className="font-bold text-sm text-gray-800 truncate">{student.name}</p>
+                                  {hasPermis && <span className="text-green-500 text-lg font-black">✓</span>}
+                                </div>
+                                <p className="text-xs text-gray-600">{student.meters}m</p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="bg-white bg-opacity-10 backdrop-blur-md rounded-lg p-4 shadow-lg">
+                    <h2 className="text-xl font-bold text-white mb-3 flex items-center gap-2">
+                      <Users size={20} /> Grimpeurs ({students.length})
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3">
+                      {students.map(student => {
+                        const progress = (student.meters / individualGoal) * 100;
+                        const milestone = getMilestone(student.meters);
+                        const stats = getSessionStats(student);
+                        const hasPermis = student.acquiredSkills.some(skill => skill.index === 4);
+                        
+                        return (
+                          <div key={student.id} onClick={() => { setSelectedStudent(student.id); setView('student'); }}
+                            className="bg-white rounded-lg p-3 cursor-pointer hover:shadow-lg transition">
+                            <div className="flex items-center gap-2 mb-2">
+                              <div className="text-2xl">{milestone.emoji}</div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1">
+                                  <h3 className="font-bold text-gray-800 text-xs truncate">{student.name}</h3>
+                                  {hasPermis && <div className="bg-green-500 text-white rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0"><span className="text-xs">✓</span></div>}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="bg-gradient-to-r from-blue-500 to-purple-600 rounded p-2 mb-2">
+                              <p className="text-white text-lg font-black">{student.meters}m</p>
+                              <p className="text-blue-100 text-xs">+{stats.meters}m</p>
+                            </div>
+                            <div className="relative w-full h-3 bg-gray-300 rounded-full overflow-hidden">
+                              <div className="bg-gradient-to-r from-green-400 to-purple-600 h-full rounded-full transition-all" style={{ width: `${Math.min(progress, 100)}%` }}></div>
+                            </div>
+                            <p className="text-xs text-gray-600 text-center mt-1">{progress.toFixed(0)}%</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          if (view === 'student') {
+            const student = students.find(s => s.id === selectedStudent);
+            if (!student) return null;
+            const progress = (student.meters / individualGoal) * 100;
+            const milestone = getMilestone(student.meters);
+            const stats = getSessionStats(student);
+
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-800 to-orange-600 p-4">
+                <div className="max-w-5xl mx-auto">
+                  <button onClick={() => setView('home')} className="mb-4 px-4 py-2 bg-white rounded-lg hover:bg-gray-100 font-bold shadow-lg">
+                    Retour
+                  </button>
+
+                  <div className="bg-white rounded-2xl p-6 mb-4 shadow-2xl">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="text-5xl">{milestone.emoji}</div>
+                      <div>
+                        <h1 className="text-3xl font-black text-gray-800">{student.name}</h1>
+                        <p className="text-lg text-purple-600 font-bold">{milestone.name}</p>
+                        <p className="text-sm text-gray-600">Seance {currentSession}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 mb-4">
+                      <div className="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-xl p-4 shadow-xl text-white">
+                        <p className="text-xs font-bold mb-1">TOTAL</p>
+                        <p className="text-3xl font-black">{student.meters}m</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-green-400 to-emerald-600 rounded-xl p-4 shadow-xl text-white">
+                        <p className="text-xs font-bold mb-1">PROGRES</p>
+                        <p className="text-3xl font-black">{progress.toFixed(0)}%</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-blue-400 to-purple-600 rounded-xl p-4 shadow-xl text-white">
+                        <p className="text-xs font-bold mb-1">VOIES</p>
+                        <p className="text-3xl font-black">{student.climbs.length}</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-cyan-400 to-blue-500 rounded-xl p-4 shadow-xl text-white">
+                        <p className="text-xs font-bold mb-1">SEANCE</p>
+                        <p className="text-2xl font-black">{stats.meters}m</p>
+                        <p className="text-xs">{stats.climbs} voies</p>
+                      </div>
+                    </div>
+
+                    <div className="relative h-64 bg-gradient-to-b from-purple-900 to-gray-600 rounded-xl overflow-hidden mb-6 border-4 border-gray-400">
+                      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet">
+                        <polygon points="100,30 170,200 30,200" fill="#4B5563" />
+                        <polygon points="100,30 80,60 120,60" fill="white" opacity="0.8" />
+                      </svg>
+                      <div className="absolute inset-0 z-10">
+                        <div className="absolute right-4 top-8 bg-yellow-400 text-gray-900 px-3 py-1 rounded-lg text-xs font-bold shadow">
+                          {individualGoal}m
+                        </div>
+                      </div>
+                      <div className="absolute left-1/2 transform -translate-x-1/2 transition-all duration-1000 z-20" style={{ bottom: `${Math.min(progress * 0.7, 70)}%` }}>
+                        <div className="text-5xl">🧗</div>
+                      </div>
+                      <div className="absolute top-4 left-4 bg-blue-600 text-white px-4 py-2 rounded-lg font-bold shadow-lg z-10">
+                        <p className="text-xs">Altitude</p>
+                        <p className="text-2xl font-black">{student.meters}m</p>
+                      </div>
